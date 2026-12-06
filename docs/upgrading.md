@@ -1,6 +1,6 @@
 # Upgrading
 
-## Unreleased: NativePHP 3.3.11+ / 4.6.1+ required
+## From v1.12.x to v1.13.0
 
 ### Update NativePHP with the plugin
 
