@@ -71,7 +71,8 @@ object LocalNotificationsFunctions {
 
     /** Apply config, store activity ref, and flush pending events. */
     private fun initBridgeCall(activity: FragmentActivity, parameters: Map<String, Any>) {
-        (parameters["_config"] as? Map<*, *>)?.let { applyConfig(it) }
+        // The bridge hands nested objects over as JSONObject, not Map.
+        NotificationScheduler.coerceToMap(parameters["_config"])?.let { applyConfig(it) }
         ActivityHolder.set(activity)
         dispatchPendingEvents(activity)
     }
@@ -727,7 +728,7 @@ object LocalNotificationsFunctions {
             if (repeatIntervalSeconds != null) merged["repeatIntervalSeconds"] = repeatIntervalSeconds
             if (repeatDays != null) merged["repeatDays"] = repeatDays
             if (repeatCount != null) merged["repeatCount"] = repeatCount
-            (original["_config"] as? Map<*, *>)?.let { merged["_config"] = it }
+            NotificationScheduler.coerceToMap(original["_config"])?.let { merged["_config"] = it }
             return merged
         }
 

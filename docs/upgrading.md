@@ -18,12 +18,14 @@ If you worked around the loss, for example by storing the notification id yourse
 
 Native snooze also works with the app closed now: pressing a snooze action reschedules the notification without the app being opened.
 
-### Android: reboots and `data`
+### Android: reboots, `data`, config and `repeatDays`
 
-Two things that the documentation described but that did not work on Android now do:
+Four things that the documentation described but that did not work on Android now do:
 
 - Notifications scheduled before a device restart are delivered after it.
 - The `data` you pass to `schedule()` arrives in `NotificationReceived` and `NotificationTapped`. Before, it was always `null` on Android. If your handlers treated a missing `data` as normal on Android, they will now receive it.
+- Settings in `config/local-notifications.php` apply on Android. Before, Android always used the defaults. If you set `default_sound` to `false` or changed `max_actions`, that now takes effect. If you changed `channel_id`, Android creates a channel with that id, and the settings users chose for the default channel do not carry over.
+- `repeatDays` schedules one weekly notification per listed day. Before, Android scheduled a single notification at `at`. Notifications created with `repeatDays` on an earlier version were stored that way, so schedule them again.
 
 ### Android: `USE_EXACT_ALARM` removed
 

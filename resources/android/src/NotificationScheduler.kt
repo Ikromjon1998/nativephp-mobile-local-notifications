@@ -194,9 +194,11 @@ object NotificationScheduler {
 
     /**
      * Parse repeatDays from bridge parameters, filtering to valid ISO days (1-7).
+     * The bridge hands arrays over as JSONArray, which an `as? List` cast would
+     * silently turn into null.
      */
     fun parseRepeatDays(parameters: Map<String, Any>): List<Int>? {
-        return (parameters["repeatDays"] as? List<*>)?.mapNotNull {
+        return coerceToList(parameters["repeatDays"])?.mapNotNull {
             (it as? Number)?.toInt()
         }?.filter { it in 1..7 }
     }
@@ -478,7 +480,7 @@ object NotificationScheduler {
      */
     fun coerceToList(raw: Any?): List<*>? {
         return when (raw) {
-            null -> null
+            null, JSONObject.NULL -> null
             is List<*> -> raw
             is JSONArray -> (0 until raw.length()).map { raw.get(it) }
             is String -> try {
