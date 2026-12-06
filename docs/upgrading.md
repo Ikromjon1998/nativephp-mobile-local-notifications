@@ -1,6 +1,6 @@
 # Upgrading
 
-## Unreleased: NativePHP 3.3.11+ / 4.6.1+ required
+## From v1.12.x to v1.13.0
 
 ### Update NativePHP with the plugin
 
@@ -23,6 +23,10 @@ php artisan native:install --force
 - **Laravel listeners receive the events again.** On NativePHP 3.3.11+ and 4.6.1+, `Event::listen` listeners and event subscribers stopped receiving every event of this plugin, because none implemented the marker. They now do. Livewire `#[OnNative]`, JavaScript `On(...)` and NativePHP 4 `#[On]` handlers were never affected and need no change. On NativePHP v4 screens built from native components, the events still reach only `#[On]` handlers, because NativePHP relays them to listeners through a WebView.
 - **Empty titles and bodies no longer break delivery.** An event for a notification with an empty title or body used to fail with HTTP 500 before reaching listeners. It now arrives with `''` in that property.
 - **`NotificationActionPressed` has `snoozed` and `snoozeSeconds`.** They are set when a native snooze button is pressed (`false` and `null` otherwise). On NativePHP v3, and on v4 before 4.6.0, a snooze press used to make the event fail to construct, so listeners never saw it. A Livewire handler can receive the two values by adding `bool $snoozed = false, ?int $snoozeSeconds = null` parameters.
+
+### Payload transformers
+
+`LocalNotificationsInterface` gains `transformUsing()` and `flushTransformers()`. If your app implements that interface itself, for example with a fake in tests, add both methods. Apps that use the facade or the container binding need no change. See [Localization](localization.md).
 
 ## From v1.11.x to v1.12.0
 
