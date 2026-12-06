@@ -68,6 +68,8 @@ LocalNotifications::schedule([
 
 The same hook works with any translation backend — a translation API, DeepL, a glossary lookup, a database of strings — because your callback is ordinary PHP.
 
+Prefer translations that ship with the app. A remote translation call runs synchronously inside every `schedule()` and `update()`, fails when the device is offline, and sends your notification text to a third party — the opposite of this plugin's offline, on-device design.
+
 ## How transformers behave
 
 | Behavior | Detail |

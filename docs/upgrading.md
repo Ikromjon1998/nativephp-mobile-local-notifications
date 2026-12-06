@@ -1,5 +1,9 @@
 # Upgrading
 
+## Unreleased: payload transformers
+
+`LocalNotificationsInterface` gains `transformUsing()` and `flushTransformers()`. If your app implements that interface itself, for example with a fake in tests, add both methods. Apps that use the facade or the container binding need no change. See [Localization](localization.md).
+
 ## From v1.11.x to v1.12.0
 
 ### Rebuild required
