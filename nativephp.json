@@ -76,6 +76,9 @@
                     }
                 ]
             }
+        ],
+        "proguard_rules": [
+            "-keepclassmembers class * implements com.nativephp.mobile.utils.WebViewProvider { *** getWebViewOrNull(); }"
         ]
     },
 

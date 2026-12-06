@@ -119,6 +119,10 @@ object LocalNotificationsFunctions {
      * in an app that never needed it. v4 adds getWebViewOrNull() for exactly
      * this; it is looked up by name because v3's interface does not have it.
      * v3 always has a WebView, so getWebView() is safe there.
+     *
+     * Nothing in the core calls getWebViewOrNull(), so R8 would strip it from
+     * minified builds and this would fall back to getWebView(). The keep rule in
+     * nativephp.json (`android.proguard_rules`) prevents that.
      */
     private fun existingWebView(activity: FragmentActivity): WebView? {
         val provider = activity as? WebViewProvider ?: return null

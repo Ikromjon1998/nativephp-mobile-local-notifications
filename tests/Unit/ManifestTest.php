@@ -36,6 +36,18 @@ it('does not declare USE_EXACT_ALARM, which Google Play reserves for alarm and c
         ->not->toContain('android.permission.USE_EXACT_ALARM');
 });
 
+it('keeps getWebViewOrNull in minified Android builds', function (): void {
+    /** @var array{android: array{proguard_rules?: list<string>}} $manifest */
+    $manifest = json_decode((string) file_get_contents(dirname(__DIR__, 2).'/nativephp.json'), true, flags: JSON_THROW_ON_ERROR);
+
+    // The plugin looks getWebViewOrNull() up by name and nothing in the core
+    // calls it, so without this rule R8 strips it and the plugin falls back to
+    // getWebView(), which starts a WebView in NativePHP v4 native-UI apps.
+    expect(implode("\n", $manifest['android']['proguard_rules'] ?? []))
+        ->toContain('com.nativephp.mobile.utils.WebViewProvider')
+        ->toContain('getWebViewOrNull()');
+});
+
 it('declares the boot receiver with a BOOT_COMPLETED intent filter', function (): void {
     /** @var array{android: array{receivers: list<array<string, mixed>>}} $manifest */
     $manifest = json_decode((string) file_get_contents(dirname(__DIR__, 2).'/nativephp.json'), true, flags: JSON_THROW_ON_ERROR);
