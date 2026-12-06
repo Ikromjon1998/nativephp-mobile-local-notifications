@@ -224,7 +224,7 @@ This waits for `livewire:navigated` (after components are hydrated), then trigge
 - **`NotificationParams` (Android)**: Data class that holds parsed notification parameters (id, title, body, sound, badge, data, subtitle, image, bigText, actions). Created via `NotificationScheduler.parseParams()`.
 - **Merge semantics (Update)**: New parameters override existing stored values; missing parameters fall back to the stored notification's values. Uses `NotificationScheduler.mergeParams()` (Android) or manual JSON merging (iOS).
 - **Day-of-week sub-IDs**: `repeatDays` creates one alarm/request per day with ID format `{id}_day_{isoDay}`. Parent tracking enables `cancel()` and `getPending()` to aggregate them.
-- **Self-rescheduling repeats (Android)**: Instead of `setRepeating()`, each alarm fires once and `LocalNotificationReceiver` schedules the next occurrence via `setExactAndAllowWhileIdle()`.
+- **Self-rescheduling repeats (Android)**: Instead of `setRepeating()`, each alarm fires once and `LocalNotificationReceiver` schedules the next occurrence via `setExactAndAllowWhileIdle()`, falling back to `setAndAllowWhileIdle()` without exact-alarm access. The next occurrence is counted from the previous one's scheduled time, not its delivery time (`NotificationScheduler.nextRepeatTrigger()`), so late deliveries do not shift the schedule.
 
 ## Common Patterns
 
@@ -241,8 +241,10 @@ This waits for `livewire:navigated` (after components are hydrated), then trigge
 
 Declared automatically via `nativephp.json` — no manual setup needed.
 
-**Android:** `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE`
+**Android:** `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE`
 **iOS:** Runtime authorization for alert, sound, badge. Min version: 18.0 (NativePHP baseline).
+
+`USE_EXACT_ALARM` is deliberately not declared: Google Play allows it only in alarm clock, timer and calendar apps. Exact timing on Android needs the user-granted **Alarms & reminders** permission (`SCHEDULE_EXACT_ALARM`), which Android 14+ denies by default for new installs. Without it, notifications are delivered as inexact alarms, up to about an hour late. The plugin has no API to check or request it.
 
 No environment variables or API keys required.
 

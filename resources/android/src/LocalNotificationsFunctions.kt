@@ -71,7 +71,8 @@ object LocalNotificationsFunctions {
 
     /** Apply config, store activity ref, and flush pending events. */
     private fun initBridgeCall(activity: FragmentActivity, parameters: Map<String, Any>) {
-        (parameters["_config"] as? Map<*, *>)?.let { applyConfig(it) }
+        // The bridge hands nested objects over as JSONObject, not Map.
+        NotificationScheduler.coerceToMap(parameters["_config"])?.let { applyConfig(it) }
         ActivityHolder.set(activity)
         dispatchPendingEvents(activity)
     }
@@ -118,6 +119,10 @@ object LocalNotificationsFunctions {
      * in an app that never needed it. v4 adds getWebViewOrNull() for exactly
      * this; it is looked up by name because v3's interface does not have it.
      * v3 always has a WebView, so getWebView() is safe there.
+     *
+     * Nothing in the core calls getWebViewOrNull(), so R8 would strip it from
+     * minified builds and this would fall back to getWebView(). The keep rule in
+     * nativephp.json (`android.proguard_rules`) prevents that.
      */
     private fun existingWebView(activity: FragmentActivity): WebView? {
         val provider = activity as? WebViewProvider ?: return null
@@ -727,7 +732,7 @@ object LocalNotificationsFunctions {
             if (repeatIntervalSeconds != null) merged["repeatIntervalSeconds"] = repeatIntervalSeconds
             if (repeatDays != null) merged["repeatDays"] = repeatDays
             if (repeatCount != null) merged["repeatCount"] = repeatCount
-            (original["_config"] as? Map<*, *>)?.let { merged["_config"] = it }
+            NotificationScheduler.coerceToMap(original["_config"])?.let { merged["_config"] = it }
             return merged
         }
 
