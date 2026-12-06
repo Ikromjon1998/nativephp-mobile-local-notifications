@@ -67,10 +67,11 @@ LocalNotifications::schedule([
 
 On **iOS**, the system natively supports repeating notifications via calendar triggers — no extra work needed.
 
-On **Android**, the plugin uses exact alarms (`setExactAndAllowWhileIdle`) with **automatic self-rescheduling**. When a repeating notification fires, the native receiver immediately schedules the next occurrence. This means:
+On **Android**, the plugin uses exact alarms (`setExactAndAllowWhileIdle`) where the app may schedule them, otherwise inexact ones (`setAndAllowWhileIdle`), with **automatic self-rescheduling**. When a repeating notification fires, the native receiver immediately schedules the next occurrence. This means:
 
-- Notifications fire at **exact times**, not batched by the OS
-- Works reliably under **Doze mode** and **battery optimization**
+- Notifications fire at **exact times** when the user allows **Alarms & reminders**, which Android 14+ denies by default for new installs. Without it, each one may arrive up to about an hour late — see [Permissions](permissions.md#exact-timing-on-android)
+- Each occurrence is counted from the previous one's **scheduled** time, so a late delivery never shifts the ones after it
+- Works under **Doze mode** and **battery optimization**
 - Survives **device reboots** (the BootReceiver restores all scheduled notifications)
 - No app-level rescheduling needed — the plugin handles everything natively
 
@@ -95,4 +96,4 @@ LocalNotifications::schedule([
 LocalNotifications::cancel('habit-meditation');
 ```
 
-> **Note:** On Android, `repeat: 'minute'` intervals may experience slight drift (~9 minutes) due to system limits on `setExactAndAllowWhileIdle` frequency in Doze mode. For `hourly`, `daily`, and `weekly` intervals this is not an issue.
+> **Note:** On Android, Doze lets an app's alarms fire only about once every 9 minutes, so `repeat: 'minute'` notifications can arrive minutes apart while the device is idle. The occurrences in between are skipped, not delivered in a burst. For `hourly`, `daily`, and `weekly` intervals this is not an issue.

@@ -14,6 +14,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Payload transformers** — `LocalNotifications::transformUsing(callable $transformer)` registers a callback that receives the notification payload (title, body, subtitle, bigText, actions, …) immediately before dispatch and returns the payload to send. Transformers run in registration order (a pipeline), apply only to `schedule()` and `update()`, and never see the internal `_config` block. The transformed payload is re-validated before dispatch, so a transformer is held to the same rules as the call site (reserved id suffixes, the `max_actions` limit, and so on). `flushTransformers()` clears them. Both methods are part of `LocalNotificationsInterface`, so they work through the container-bound contract as well as the facade — anyone implementing that interface directly must add them. Transformers are PHP-side only: the JavaScript API reaches the native bridge without passing through PHP, so they do not apply there. The primary use is localization — translate content once instead of at every call site — but the hook is a general seam for any cross-cutting payload change. See [docs/localization.md](docs/localization.md).
 - **Localization guide** — new [Localization](docs/localization.md) doc covering translating notifications with Laravel's `__()` at schedule time and centralizing it with a transformer, plus why notification content must be finalized server-side.
 
+## [1.12.0] - 2026-12-06
+
+**Minor release — native code changed.** Per NativePHP's versioning policy, apps must rebuild with `php artisan native:install --force` after updating.
+
+### Changed
+
+- **Android: `USE_EXACT_ALARM` is no longer declared** — Google Play allows this permission only in apps whose core function is an alarm clock, timer or calendar, and rejects other apps that declare it. Every app using the plugin carried it, and NativePHP gives apps no way to remove a plugin's permission (#27). Exact timing now depends on `SCHEDULE_EXACT_ALARM` (**Alarms & reminders**), which the user grants and which Android 14+ denies by default for new installs. Without it, notifications arrive as inexact alarms: never early, but up to about an hour late. See [Permissions](docs/permissions.md#exact-timing-on-android). Thanks to Ioannis Maliouris ([@maliouris](https://github.com/maliouris)) for the report.
+
+### Fixed
+
+- **iOS: `NotificationTapped` lost on cold start** — Tapping a notification while the app was not running opened the app but never delivered the event, on NativePHP for Mobile v3 and v4 alike. Two things were wrong:
+  - The plugin registered its `UNUserNotificationCenter` delegate on the first bridge call. iOS hands the tap that launched the app only to a delegate that is already set when launching finishes, so the response was dropped before the plugin was listening. The delegate is now registered during app launch through the manifest's `ios.init_function`.
+  - Events that arrive before the app can receive them are queued, but the check for that was `LaravelBridge.shared.send == nil`. NativePHP v3 leaves `send` nil until the WebView exists; v4 sets it from launch, so on v4 nothing was ever queued and the event was sent before any page existed. Events are now queued until the app makes its first bridge call, whatever the NativePHP version.
+
+  How you receive the event is unchanged: it is delivered on the first bridge call, which `<x-local-notifications::init />` makes once the page is ready.
+- **iOS: native snooze did nothing while the app was not running** — Same cause. With no delegate registered at launch, pressing a snooze action on a notification with the app closed never reached the plugin, so the notification was not rescheduled. It now comes back after the snooze delay without the app being opened.
+- **Android: scheduled notifications were lost after a reboot** — `BootReceiver` re-creates the alarms after a restart, but its manifest entry had no `BOOT_COMPLETED` intent filter, so Android never called it. The filter was dropped from `nativephp.json` before 1.0.0. It is back, and a notification scheduled before a reboot is delivered after it.
+- **Android: custom `data` was dropped** — The bridge hands nested JSON objects over as `JSONObject`, and the scheduler read `data` with a `Map` cast that quietly produced null. `NotificationReceived` and `NotificationTapped` therefore always carried `data: null` on Android. They now carry the same `data` as on iOS.
+- **Android: a WebView was started in NativePHP v4 native-UI apps** — Every event the plugin dispatches is also replayed for Livewire, and to do that the plugin asked NativePHP for the activity's WebView. A v4 app built only from native screens has no WebView until something asks for one, so the first notification event started Chromium in an app that never needed it. The plugin now uses the WebView only when one already exists, and a keep rule stops R8 from removing the method it checks with in minified release builds. Events reach native screens through `#[On]` either way.
+- **Android: settings from `config/local-notifications.php` were ignored** — The plugin sends its config with every bridge call, and Android read it with the same `Map` cast that dropped `data`. `channel_id`, `channel_name`, `channel_description`, `max_actions`, `default_sound`, `tap_detection_delay_ms` and `navigation_replay_duration_ms` therefore never took effect, and Android always used the defaults. They now apply.
+- **Android: `repeatDays` was ignored** — The day list arrives as a `JSONArray`, which a `List` cast turned into null. `schedule()` with `repeatDays` therefore created a single notification at `at` instead of one weekly alarm per day, and `update()` ignored new days. Both now read them.
+- **Android: repeating notifications drifted later after a late delivery** — The next occurrence was counted from when a notification was delivered, so one late delivery moved all the following ones: a daily 09:00 reminder delivered at 09:40 came back at 09:40 the next day. It is now counted from the time the occurrence was scheduled for, and occurrences missed in the meantime are skipped.
+
+## [1.11.1] - 2026-10-03
+
+### Added
+
+- **NativePHP for Mobile v4 support** — Widened the `nativephp/mobile` constraint to `^3.0 || ^4.0` so the package installs on apps running NativePHP for Mobile v4 instead of blocking the upgrade (#24). The plugin has no PHP-level coupling to `nativephp/mobile`: it imports no `Native\Mobile\*` class, reaches the native layer only through the global `nativephp_call()` (guarded by `function_exists`), and registers its bridge through the `nativephp.json` manifest. All three contracts are unchanged in v4 — the `nativephp_call()` signature is identical, v4's manifest validation adds only optional keys (`platforms`, `components`), and the `resources/android/src` / `resources/ios/Sources` layout is still what v4 compiles. Following NativePHP's versioning policy, this is a patch release: it changes only the Composer constraint, contains no PHP or native code changes, and requires no app rebuild. Thanks to Hoceine EL IDRISSI ([@HoceineEl](https://github.com/HoceineEl)).
+- **v4 on PHP 8.3 and 8.4** — `nativephp/mobile` 4.0–4.4 require PHP 8.4; 4.5.0 restored PHP 8.3 support. This package supports PHP 8.3+, so an app on PHP 8.3 resolves `nativephp/mobile` 4.5 or later unless it pins v3.
+
+### Changed
+
+- **CI tests v3 and v4 explicitly** — The test matrix gained a `nativephp/mobile` axis (`^3.0`, `^4.0`), run on PHP 8.3 and 8.4 across Laravel 11–13. Before, each job installed whichever major Composer resolved by default; since `nativephp/mobile` 4.5.0 that is v4 on every job, which left v3 untested.
+
 ## [1.11.0] - 2026-08-16
 
 **Minor release — native code changed.** Per NativePHP's versioning policy, apps must rebuild with `php artisan native:install --force` after updating.

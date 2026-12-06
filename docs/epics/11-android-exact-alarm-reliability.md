@@ -24,3 +24,8 @@ Improve notification delivery timing accuracy on Android, especially for repeati
 - [ ] Graceful degradation on devices that don't allow exact alarms (`WorkManager` fallback)
 - [x] Boot receiver successfully restores all notifications
 - [ ] Developer-facing events for delivery diagnostics (logging/telemetry)
+
+## Notes
+
+- **v1.12.0:** `USE_EXACT_ALARM` is no longer declared. Google Play allows it only in alarm clock, timer and calendar apps, and apps cannot remove a plugin's permission (#27). Exact alarms now depend on `SCHEDULE_EXACT_ALARM` alone, which Android 14+ denies by default for new installs. That makes the open scope items matter more: checking `canScheduleExactAlarms()` and guiding the user to the setting, and listening for `ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED` (sent on grant only). Revoking the permission stops the app and cancels its exact alarms, and nothing restores them before the next reboot.
+- **v1.12.0:** Repeats are rescheduled from the previous occurrence's scheduled time (`NotificationScheduler.nextRepeatTrigger()`), so inexact deliveries no longer accumulate drift.

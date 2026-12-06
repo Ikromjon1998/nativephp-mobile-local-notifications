@@ -7,10 +7,22 @@ The plugin declares all required permissions automatically via `nativephp.json`.
 | Permission | Purpose |
 |-----------|---------|
 | `POST_NOTIFICATIONS` | Show notifications (Android 13+, requested at runtime) |
-| `SCHEDULE_EXACT_ALARM` | Schedule notifications at exact times |
-| `USE_EXACT_ALARM` | Fallback for exact alarm scheduling |
+| `SCHEDULE_EXACT_ALARM` | Deliver notifications at their exact time ("Alarms & reminders", granted by the user — see below) |
 | `RECEIVE_BOOT_COMPLETED` | Restore scheduled notifications after device reboot |
 | `VIBRATE` | Vibrate on notification delivery |
+
+### Exact timing on Android
+
+Android delivers a notification at its exact time only when the app may schedule exact alarms. That is the **Alarms & reminders** permission (`SCHEDULE_EXACT_ALARM`), which the user controls:
+
+- **Android 14 and later:** denied by default for newly installed apps.
+- **Android 12 and 13:** granted by default, but the user can turn it off.
+
+Without it, the plugin schedules an inexact alarm instead. The notification is never early, but Android may deliver it up to about an hour late, and later in Doze or battery saver. Repeating notifications keep to their schedule: a late delivery does not move the ones after it.
+
+There is no plugin call to check or request this permission. If your app needs exact timing, ask the user to turn it on in system settings under **Special app access → Alarms & reminders** (the path varies by manufacturer). If the user turns it off later, Android stops the app and cancels its pending exact alarms; those notifications come back after the next device restart, or when you schedule them again.
+
+The plugin does not declare `USE_EXACT_ALARM`, which Android grants without asking. Google Play allows it only in apps whose core function is an alarm clock, timer or calendar, and rejects other apps that declare it. A plugin can't tell which kind of app it is in. If your app qualifies, declare it from a NativePHP plugin of your own: the `android.permissions` of every installed plugin are added to the manifest.
 
 ## iOS
 

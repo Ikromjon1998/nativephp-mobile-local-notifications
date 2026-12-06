@@ -382,8 +382,10 @@ class LocalNotificationReceiver : BroadcastReceiver() {
 
     /**
      * Reschedule the next occurrence of a repeating notification using setExactAndAllowWhileIdle.
+     * The next occurrence is counted from the time this one was scheduled for, not from when
+     * it was delivered, so a late (inexact) delivery does not shift the rest of the schedule.
      * For monthly/yearly repeats, uses Calendar-based calculation to handle variable month
-     * lengths and leap years. For fixed intervals, adds repeatMs to the current time.
+     * lengths and leap years.
      */
     private fun rescheduleNext(
         context: Context,
@@ -404,14 +406,9 @@ class LocalNotificationReceiver : BroadcastReceiver() {
         priority: String? = null,
         silent: Boolean = false
     ) {
-        // For calendar-based repeats (monthly/yearly), use Calendar to compute
-        // the next trigger. For fixed intervals, simply add repeatMs.
-        val now = System.currentTimeMillis()
-        val nextTriggerMs = if (repeatType == RepeatType.MONTHLY || repeatType == RepeatType.YEARLY) {
-            NotificationScheduler.calculateNextTrigger(repeatType, now)
-        } else {
-            now + repeatMs
-        }
+        val nextTriggerMs = NotificationScheduler.nextRepeatTrigger(
+            repeatType, repeatMs, storedTriggerTimeMs(context, id), System.currentTimeMillis()
+        )
 
         val rescheduleIntent = Intent(context, LocalNotificationReceiver::class.java).apply {
             action = IntentActions.NOTIFY
@@ -464,7 +461,25 @@ class LocalNotificationReceiver : BroadcastReceiver() {
             }
         }
 
-        Log.d(TAG, "Rescheduled repeating notification: $id, next in ${repeatMs / 1000}s")
+        Log.d(TAG, "Rescheduled repeating notification: $id, next at $nextTriggerMs")
+    }
+
+    /**
+     * The trigger time stored for [id], which is the time the occurrence that has
+     * just fired was scheduled for. Null if nothing usable is stored.
+     */
+    private fun storedTriggerTimeMs(context: Context, id: String): Long? {
+        val infoJson = synchronized(PrefsKeys.lock) {
+            context.getSharedPreferences(LocalNotificationsFunctions.PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(PrefsKeys.notificationInfo(id), null)
+        } ?: return null
+
+        return try {
+            JSONObject(infoJson).optLong("triggerTimeMs", 0L).takeIf { it > 0L }
+        } catch (e: org.json.JSONException) {
+            Log.w(TAG, "Unreadable stored info for $id, scheduling from now: ${e.message}")
+            null
+        }
     }
 
     /**
