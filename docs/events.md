@@ -77,9 +77,11 @@ public function onActionPressed(string $notificationId = '', string $actionId = 
 
 ## Laravel Event Listeners
 
-For apps using native UI (EDGE components) or any context without Livewire, register standard Laravel event listeners. Events are dispatched to the PHP backend regardless of the frontend stack.
+For apps without Livewire, register standard Laravel event listeners. NativePHP relays each native event to the PHP backend through the app's WebView, so listeners receive the events with any WebView frontend: Livewire, Inertia (Vue/React) or Blade, with or without EDGE components. On NativePHP v4 screens built from native components there is no WebView to relay them, and the events reach only `#[On]` handlers.
 
 Every event implements `Native\Mobile\Events\Contracts\DispatchableFromNative`, which NativePHP 3.3.11+ and 4.6.1+ require before they hand a native event to Laravel listeners. With an older plugin version on those NativePHP releases, listeners receive nothing — see [Upgrading](upgrading.md).
+
+Treat event payloads as untrusted input. On NativePHP v3, and on v4 before 4.8.0, a script running in the app's WebView can post these events itself, so don't let a listener do something sensitive (like marking a medication dose as taken) on the strength of an event alone.
 
 ```php
 // app/Listeners/HandleNotificationTap.php
@@ -110,7 +112,7 @@ protected $listen = [
 ];
 ```
 
-This approach works with **all frontend stacks**: Livewire, Inertia (Vue/React), and native UI (EDGE) — no WebView required.
+This approach works with any WebView frontend: Livewire, Inertia (Vue/React) and Blade, including EDGE components. On NativePHP v4 screens built from native components, handle the events with `#[On]` instead.
 
 ## JavaScript
 

@@ -103,7 +103,10 @@ it('lists every event class the native code dispatches in nativephp.json', funct
 it('covers every key the native code adds to a payload after building it', function (): void {
     // Optional keys are added to an already built payload: `payload["key"] = …`
     // in Swift and `payload.put("key", …)` in Kotlin. Those are the ones a new
-    // native feature tends to add without touching the PHP event.
+    // native feature tends to add without touching the PHP event. Keys set
+    // inside a Kotlin `JSONObject().apply { put(…) }` builder, and which event a
+    // key is sent with, are not checked here: keep NativeEventPayloads in step
+    // whenever a dispatch site changes.
     $added = [];
 
     foreach (nativeSources() as $file) {

@@ -43,6 +43,10 @@ it('runs against the installed core without booting NativeServiceProvider', func
 });
 
 it('refuses an event class without DispatchableFromNative, as plugin events were before', function (): void {
+    // The core answers the same {"success": false} for a class it cannot load,
+    // so make sure this one loads and the refusal comes from the marker check.
+    expect(class_exists(UnmarkedEvent::class))->toBeTrue();
+
     $received = listenFor(UnmarkedEvent::class);
 
     $this->postJson('/_native/api/events', ['event' => UnmarkedEvent::class, 'payload' => ['id' => 'water-reminder']])

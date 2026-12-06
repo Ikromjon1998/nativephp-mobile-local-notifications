@@ -83,6 +83,29 @@ final class NativeEventPayloads
                 'body' => 'Time for a glass of water',
                 'data' => $data,
             ]],
+            // An empty title or body is valid (a LocalNotificationMessage body
+            // defaults to ''), and Laravel's ConvertEmptyStringsToNull
+            // middleware turns it into null before the event is built.
+            'NotificationScheduled with an empty body' => [NotificationScheduled::class, [
+                'id' => 'water-reminder',
+                'title' => 'Drink water',
+                'body' => '',
+            ]],
+            'NotificationUpdated with an empty body' => [NotificationUpdated::class, [
+                'id' => 'water-reminder',
+                'title' => 'Drink more water',
+                'body' => '',
+            ]],
+            'NotificationReceived with an empty title' => [NotificationReceived::class, [
+                'id' => 'water-reminder',
+                'title' => '',
+                'body' => 'Time for a glass of water',
+            ]],
+            'NotificationTapped with an empty body' => [NotificationTapped::class, [
+                'id' => 'water-reminder',
+                'title' => 'Drink water',
+                'body' => '',
+            ]],
             'NotificationActionPressed' => [NotificationActionPressed::class, [
                 'notificationId' => 'water-reminder',
                 'actionId' => 'done',
