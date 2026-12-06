@@ -2,7 +2,7 @@
 
 # Local Notifications Plugin — AI Guidelines
 
-**Compatibility:** PHP 8.3+, Laravel 11/12/13, NativePHP Mobile v3 or v4 (Laravel 13 requires `nativephp/mobile` >= 3.3.7).
+**Compatibility:** PHP 8.3+, Laravel 11/12/13, NativePHP Mobile v3 (>= 3.3.11) or v4 (>= 4.6.1).
 
 ## Facade
 
@@ -148,7 +148,7 @@ See `docs/localization.md`.
 | `NotificationUpdated` | `id`, `title`, `body` | Notification successfully updated |
 | `NotificationReceived` | `id`, `title`, `body`, `data?` | Notification delivered to device |
 | `NotificationTapped` | `id`, `title`, `body`, `data?` | User tapped the notification |
-| `NotificationActionPressed` | `notificationId`, `actionId`, `data?`, `inputText?` | User pressed an action button |
+| `NotificationActionPressed` | `notificationId`, `actionId`, `data?`, `inputText?`, `snoozed?`, `snoozeSeconds?` | User pressed an action button |
 | `PermissionGranted` | — | Permission granted |
 | `PermissionDenied` | — | Permission denied |
 
@@ -161,7 +161,9 @@ Events are dispatched to **all** contexts simultaneously. Listen in whichever fi
 public function onTapped($data) { /* $data['id'], $data['data'] */ }
 ```
 
-### Laravel Listeners (works with native UI / EDGE — no WebView needed)
+### Laravel Listeners (any WebView frontend, including EDGE)
+
+NativePHP relays native events to Laravel through the app's WebView. On NativePHP v4 screens built from native components, the events reach only `#[On]` handlers, not `Event::listen` listeners. Treat payloads as untrusted: on v3, and on v4 before 4.8.0, a script in the WebView can post these events itself.
 
 ```php
 // app/Listeners/HandleNotificationTap.php
