@@ -51,7 +51,6 @@
         "permissions": [
             "android.permission.POST_NOTIFICATIONS",
             "android.permission.SCHEDULE_EXACT_ALARM",
-            "android.permission.USE_EXACT_ALARM",
             "android.permission.RECEIVE_BOOT_COMPLETED",
             "android.permission.VIBRATE"
         ],
@@ -70,13 +69,22 @@
             },
             {
                 "name": ".BootReceiver",
-                "exported": true
+                "exported": true,
+                "intent_filters": [
+                    {
+                        "action": "android.intent.action.BOOT_COMPLETED"
+                    }
+                ]
             }
+        ],
+        "proguard_rules": [
+            "-keepclassmembers class * implements com.nativephp.mobile.utils.WebViewProvider { *** getWebViewOrNull(); }"
         ]
     },
 
     "ios": {
-        "min_version": "18.0"
+        "min_version": "18.0",
+        "init_function": "LocalNotificationDelegate.ensureRegistered"
     },
 
     "events": [

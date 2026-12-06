@@ -62,7 +62,7 @@ object NotificationScheduler {
             sound = if (soundName != null) true else (parameters["sound"] as? Boolean ?: defaultSound),
             soundName = soundName,
             badge = (parameters["badge"] as? Number)?.toInt(),
-            data = parameters["data"] as? Map<*, *>,
+            data = coerceToMap(parameters["data"]),
             subtitle = parameters["subtitle"] as? String,
             imageUrl = parameters["image"] as? String,
             bigText = parameters["bigText"] as? String,
@@ -91,7 +91,7 @@ object NotificationScheduler {
                 ?: existing.optString("soundName", null),
             badge = (parameters["badge"] as? Number)?.toInt()
                 ?: if (existing.has("badge")) existing.optInt("badge") else null,
-            data = parameters["data"] as? Map<*, *>
+            data = coerceToMap(parameters["data"])
                 ?: if (existing.has("data")) jsonObjectToMap(existing.getJSONObject("data")) else null,
             subtitle = parameters["subtitle"] as? String
                 ?: existing.optString("subtitle", null),
@@ -157,15 +157,48 @@ object NotificationScheduler {
         return cal.timeInMillis
     }
 
+    /**
+     * The next occurrence of a repeating notification after [now], counted from
+     * [anchorMs]: the time the occurrence that just fired was scheduled for.
+     *
+     * Counting from the schedule instead of from the delivery keeps a late
+     * delivery from pushing every later occurrence back. Without the exact-alarm
+     * permission, Android may deliver up to an hour late; counted from the
+     * delivery, a daily 09:00 reminder would creep later every day. Occurrences
+     * missed in the meantime are skipped, not delivered in a burst.
+     *
+     * Without a usable anchor (none stored, or one after [now]) this counts from
+     * [now], as earlier versions did.
+     */
+    fun nextRepeatTrigger(repeatType: String?, repeatMs: Long, anchorMs: Long?, now: Long): Long {
+        val anchor = if (anchorMs != null && anchorMs in 1..now) anchorMs else now
+
+        if (repeatType == RepeatType.MONTHLY || repeatType == RepeatType.YEARLY) {
+            var next = calculateNextTrigger(repeatType, anchor)
+            while (next <= now) {
+                next = calculateNextTrigger(repeatType, next)
+            }
+            return next
+        }
+
+        // Not a fixed interval. Stored repeats never get here; keep the old result.
+        if (repeatMs <= 0L) return now + repeatMs
+
+        val intervals = (now - anchor) / repeatMs + 1
+        return anchor + intervals * repeatMs
+    }
+
     // -----------------------------------------------------------------------
     // Day-of-Week Scheduling
     // -----------------------------------------------------------------------
 
     /**
      * Parse repeatDays from bridge parameters, filtering to valid ISO days (1-7).
+     * The bridge hands arrays over as JSONArray, which an `as? List` cast would
+     * silently turn into null.
      */
     fun parseRepeatDays(parameters: Map<String, Any>): List<Int>? {
-        return (parameters["repeatDays"] as? List<*>)?.mapNotNull {
+        return coerceToList(parameters["repeatDays"])?.mapNotNull {
             (it as? Number)?.toInt()
         }?.filter { it in 1..7 }
     }
@@ -447,7 +480,7 @@ object NotificationScheduler {
      */
     fun coerceToList(raw: Any?): List<*>? {
         return when (raw) {
-            null -> null
+            null, JSONObject.NULL -> null
             is List<*> -> raw
             is JSONArray -> (0 until raw.length()).map { raw.get(it) }
             is String -> try {
@@ -456,6 +489,28 @@ object NotificationScheduler {
             } catch (_: Exception) { null }
             else -> {
                 Log.w(TAG, "coerceToList: unexpected type ${raw.javaClass.name}")
+                null
+            }
+        }
+    }
+
+    /**
+     * Coerce a bridge parameter into a Map. The bridge hands nested JSON
+     * objects over as JSONObject rather than Map, so a plain `as? Map` cast
+     * silently turns them into null.
+     */
+    fun coerceToMap(raw: Any?): Map<*, *>? {
+        return when (raw) {
+            null, JSONObject.NULL -> null
+            is Map<*, *> -> raw
+            is JSONObject -> jsonObjectToMap(raw)
+            // An empty PHP array encodes as [], which carries no data.
+            is JSONArray -> null
+            is String -> try {
+                jsonObjectToMap(JSONObject(raw))
+            } catch (_: Exception) { null }
+            else -> {
+                Log.w(TAG, "coerceToMap: unexpected type ${raw.javaClass.name}")
                 null
             }
         }

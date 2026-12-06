@@ -23,6 +23,41 @@ php artisan native:install --force
 - **Laravel listeners receive the events again.** On NativePHP 3.3.11+ and 4.6.1+, `Event::listen` listeners and event subscribers stopped receiving every event of this plugin, because none implemented the marker. They now do. Livewire `#[OnNative]`, JavaScript `On(...)` and NativePHP 4 `#[On]` handlers were never affected and need no change.
 - **`NotificationActionPressed` has `snoozed` and `snoozeSeconds`.** They are set when a native snooze button is pressed (`false` and `null` otherwise). On NativePHP v3 a snooze press used to make the event fail to construct, so listeners never saw it. A Livewire handler can receive the two values by adding `bool $snoozed = false, ?int $snoozeSeconds = null` parameters.
 
+## From v1.11.x to v1.12.0
+
+### Rebuild required
+
+v1.12.0 changes native Swift and Kotlin code and the plugin manifest. Rebuild your app after updating:
+
+```bash
+php artisan native:install --force
+```
+
+### iOS cold-start taps now arrive
+
+Tapping a notification while the app is not running now delivers `NotificationTapped` on iOS. Before, the app opened and the event was lost. How you receive it is unchanged: keep `<x-local-notifications::init />` in your layout and the listener on your landing page — see [Getting Started](getting-started.md#cold-start-tap-events).
+
+If you worked around the loss, for example by storing the notification id yourself and reading it on launch, the same tap may now be handled twice. Remove the workaround.
+
+Native snooze also works with the app closed now: pressing a snooze action reschedules the notification without the app being opened.
+
+### Android: reboots, `data`, config and `repeatDays`
+
+Four things that the documentation described but that did not work on Android now do:
+
+- Notifications scheduled before a device restart are delivered after it.
+- The `data` you pass to `schedule()` arrives in `NotificationReceived` and `NotificationTapped`. Before, it was always `null` on Android. If your handlers treated a missing `data` as normal on Android, they will now receive it.
+- Settings in `config/local-notifications.php` apply on Android. Before, Android always used the defaults. If you set `default_sound` to `false` or changed `max_actions`, that now takes effect. If you changed `channel_id`, Android creates a channel with that id, and the settings users chose for the default channel do not carry over.
+- `repeatDays` schedules one weekly notification per listed day. Before, Android scheduled a single notification at `at`. Notifications created with `repeatDays` on an earlier version were stored that way, so schedule them again.
+
+### Android: `USE_EXACT_ALARM` removed
+
+The plugin no longer declares `USE_EXACT_ALARM`, which Google Play allows only in alarm clock, timer and calendar apps. Once you rebuild, it is gone from your app's manifest, so an app that is none of those can be published on Google Play.
+
+Exact timing now needs the user-granted **Alarms & reminders** permission (`SCHEDULE_EXACT_ALARM`), which Android 14 and later deny by default for new installs. Without it, notifications still arrive, but up to about an hour after their scheduled time. If your app depends on exact timing, ask users to turn the permission on. If your app is an alarm clock, timer or calendar app, you can declare `USE_EXACT_ALARM` yourself. Both are covered in [Permissions](permissions.md#exact-timing-on-android).
+
+Repeating notifications also no longer drift later after a late delivery: each occurrence is counted from the previous one's scheduled time.
+
 ## From v1.10.x to v1.11.0
 
 ### Rebuild required

@@ -15,6 +15,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.webkit.WebView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.nativephp.mobile.bridge.BridgeFunction
@@ -70,7 +71,8 @@ object LocalNotificationsFunctions {
 
     /** Apply config, store activity ref, and flush pending events. */
     private fun initBridgeCall(activity: FragmentActivity, parameters: Map<String, Any>) {
-        (parameters["_config"] as? Map<*, *>)?.let { applyConfig(it) }
+        // The bridge hands nested objects over as JSONObject, not Map.
+        NotificationScheduler.coerceToMap(parameters["_config"])?.let { applyConfig(it) }
         ActivityHolder.set(activity)
         dispatchPendingEvents(activity)
     }
@@ -109,9 +111,32 @@ object LocalNotificationsFunctions {
         }
     }
 
+    /**
+     * The activity's WebView, if it already has one.
+     *
+     * NativePHP v4 can run an app with no WebView at all and only creates one
+     * when getWebView() is called, so asking for it here would start Chromium
+     * in an app that never needed it. v4 adds getWebViewOrNull() for exactly
+     * this; it is looked up by name because v3's interface does not have it.
+     * v3 always has a WebView, so getWebView() is safe there.
+     *
+     * Nothing in the core calls getWebViewOrNull(), so R8 would strip it from
+     * minified builds and this would fall back to getWebView(). The keep rule in
+     * nativephp.json (`android.proguard_rules`) prevents that.
+     */
+    private fun existingWebView(activity: FragmentActivity): WebView? {
+        val provider = activity as? WebViewProvider ?: return null
+        val orNull = try {
+            provider.javaClass.getMethod("getWebViewOrNull")
+        } catch (_: NoSuchMethodException) {
+            return provider.getWebView()
+        }
+        return orNull.invoke(provider) as? WebView
+    }
+
     private fun injectLivewireInitFallback(activity: FragmentActivity, event: String, payloadJson: String) {
         try {
-            val webView = (activity as? WebViewProvider)?.getWebView() ?: return
+            val webView = existingWebView(activity) ?: return
             val eventForJs = event.replace("\\", "\\\\")
             val js = """
                 (function() {
@@ -208,7 +233,7 @@ object LocalNotificationsFunctions {
 
     private fun injectNavigationReplay(activity: FragmentActivity, event: String, payloadJson: String) {
         try {
-            val webView = (activity as? WebViewProvider)?.getWebView() ?: return
+            val webView = existingWebView(activity) ?: return
             val eventForJs = event.replace("\\", "\\\\")
             val js = """
                 (function() {
@@ -707,7 +732,7 @@ object LocalNotificationsFunctions {
             if (repeatIntervalSeconds != null) merged["repeatIntervalSeconds"] = repeatIntervalSeconds
             if (repeatDays != null) merged["repeatDays"] = repeatDays
             if (repeatCount != null) merged["repeatCount"] = repeatCount
-            (original["_config"] as? Map<*, *>)?.let { merged["_config"] = it }
+            NotificationScheduler.coerceToMap(original["_config"])?.let { merged["_config"] = it }
             return merged
         }
 
