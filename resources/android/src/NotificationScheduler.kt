@@ -157,6 +157,37 @@ object NotificationScheduler {
         return cal.timeInMillis
     }
 
+    /**
+     * The next occurrence of a repeating notification after [now], counted from
+     * [anchorMs]: the time the occurrence that just fired was scheduled for.
+     *
+     * Counting from the schedule instead of from the delivery keeps a late
+     * delivery from pushing every later occurrence back. Without the exact-alarm
+     * permission, Android may deliver up to an hour late; counted from the
+     * delivery, a daily 09:00 reminder would creep later every day. Occurrences
+     * missed in the meantime are skipped, not delivered in a burst.
+     *
+     * Without a usable anchor (none stored, or one after [now]) this counts from
+     * [now], as earlier versions did.
+     */
+    fun nextRepeatTrigger(repeatType: String?, repeatMs: Long, anchorMs: Long?, now: Long): Long {
+        val anchor = if (anchorMs != null && anchorMs in 1..now) anchorMs else now
+
+        if (repeatType == RepeatType.MONTHLY || repeatType == RepeatType.YEARLY) {
+            var next = calculateNextTrigger(repeatType, anchor)
+            while (next <= now) {
+                next = calculateNextTrigger(repeatType, next)
+            }
+            return next
+        }
+
+        // Not a fixed interval. Stored repeats never get here; keep the old result.
+        if (repeatMs <= 0L) return now + repeatMs
+
+        val intervals = (now - anchor) / repeatMs + 1
+        return anchor + intervals * repeatMs
+    }
+
     // -----------------------------------------------------------------------
     // Day-of-Week Scheduling
     // -----------------------------------------------------------------------

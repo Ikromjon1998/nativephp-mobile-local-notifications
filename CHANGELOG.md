@@ -9,7 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **Minor release — native code changed.** Per NativePHP's versioning policy, apps must rebuild with `php artisan native:install --force` after updating.
 
+### Changed
+
+- **Android: `USE_EXACT_ALARM` is no longer declared** — Google Play allows this permission only in apps whose core function is an alarm clock, timer or calendar, and rejects other apps that declare it. Every app using the plugin carried it, and NativePHP gives apps no way to remove a plugin's permission (#27). Exact timing now depends on `SCHEDULE_EXACT_ALARM` (**Alarms & reminders**), which the user grants and which Android 14+ denies by default for new installs. Without it, notifications arrive as inexact alarms: never early, but up to about an hour late. See [Permissions](docs/permissions.md#exact-timing-on-android). Thanks to Ioannis Maliouris ([@maliouris](https://github.com/maliouris)) for the report.
+
 ### Fixed
+
+- **Android: repeating notifications drifted later after a late delivery** — The next occurrence was counted from when a notification was delivered, so one late delivery moved all the following ones: a daily 09:00 reminder delivered at 09:40 came back at 09:40 the next day. It is now counted from the time the occurrence was scheduled for, and occurrences missed in the meantime are skipped.
 
 - **iOS: `NotificationTapped` lost on cold start** — Tapping a notification while the app was not running opened the app but never delivered the event, on NativePHP for Mobile v3 and v4 alike. Two things were wrong:
   - The plugin registered its `UNUserNotificationCenter` delegate on the first bridge call. iOS hands the tap that launched the app only to a delegate that is already set when launching finishes, so the response was dropped before the plugin was listening. The delegate is now registered during app launch through the manifest's `ios.init_function`.

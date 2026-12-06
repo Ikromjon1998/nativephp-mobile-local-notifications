@@ -25,6 +25,14 @@ Two things that the documentation described but that did not work on Android now
 - Notifications scheduled before a device restart are delivered after it.
 - The `data` you pass to `schedule()` arrives in `NotificationReceived` and `NotificationTapped`. Before, it was always `null` on Android. If your handlers treated a missing `data` as normal on Android, they will now receive it.
 
+### Android: `USE_EXACT_ALARM` removed
+
+The plugin no longer declares `USE_EXACT_ALARM`, which Google Play allows only in alarm clock, timer and calendar apps. Once you rebuild, it is gone from your app's manifest, so an app that is none of those can be published on Google Play.
+
+Exact timing now needs the user-granted **Alarms & reminders** permission (`SCHEDULE_EXACT_ALARM`), which Android 14 and later deny by default for new installs. Without it, notifications still arrive, but up to about an hour after their scheduled time. If your app depends on exact timing, ask users to turn the permission on. If your app is an alarm clock, timer or calendar app, you can declare `USE_EXACT_ALARM` yourself. Both are covered in [Permissions](permissions.md#exact-timing-on-android).
+
+Repeating notifications also no longer drift later after a late delivery: each occurrence is counted from the previous one's scheduled time.
+
 ## From v1.10.x to v1.11.0
 
 ### Rebuild required

@@ -25,6 +25,17 @@ it('registers the iOS notification delegate when the app launches', function ():
         ->toContain('static func ensureRegistered()');
 });
 
+it('does not declare USE_EXACT_ALARM, which Google Play reserves for alarm and calendar apps', function (): void {
+    /** @var array{android: array{permissions: list<string>}} $manifest */
+    $manifest = json_decode((string) file_get_contents(dirname(__DIR__, 2).'/nativephp.json'), true, flags: JSON_THROW_ON_ERROR);
+
+    // Apps cannot remove a plugin's permission, so declaring it here gets
+    // every app that is not an alarm clock or calendar rejected from Play.
+    expect($manifest['android']['permissions'])
+        ->toContain('android.permission.SCHEDULE_EXACT_ALARM')
+        ->not->toContain('android.permission.USE_EXACT_ALARM');
+});
+
 it('declares the boot receiver with a BOOT_COMPLETED intent filter', function (): void {
     /** @var array{android: array{receivers: list<array<string, mixed>>}} $manifest */
     $manifest = json_decode((string) file_get_contents(dirname(__DIR__, 2).'/nativephp.json'), true, flags: JSON_THROW_ON_ERROR);

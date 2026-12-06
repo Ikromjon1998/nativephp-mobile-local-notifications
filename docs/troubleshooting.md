@@ -25,13 +25,21 @@
 - Notification channel not blocked? Users can disable channels in system settings. Check `Settings > Apps > [Your App] > Notifications`.
 - Battery optimization? Some manufacturers (Xiaomi, Huawei, Samsung) aggressively kill background processes. Users may need to whitelist the app.
 
+## Notifications Arrive Late on Android
+
+**Symptom:** Notifications appear minutes after their scheduled time, sometimes up to an hour, mostly on Android 14+.
+
+**Check:**
+- Is **Alarms & reminders** allowed for the app? Without it the plugin can only schedule inexact alarms, and Android 14+ denies it by default for new installs. The user can turn it on under `Settings > Apps > Special app access > Alarms & reminders`. See [Permissions](permissions.md#exact-timing-on-android).
+- Is the device idle or in battery saver? Doze and battery saver delay inexact alarms further.
+
 ## Notifications Not Repeating
 
 **Symptom:** First notification fires but subsequent ones don't.
 
 **Check:**
 - Are you using `repeat` with `delay` or `at`? Both work, but `at` is more reliable for daily schedules since it anchors to a specific time.
-- On Android, `repeat: 'minute'` may drift ~9 minutes in Doze mode. Use `hourly` or longer intervals for reliability.
+- On Android, Doze lets `repeat: 'minute'` notifications fire only about every 9 minutes while the device is idle; the ones in between are skipped. Use `hourly` or longer intervals for reliability.
 - `repeatCount` set? If you set `repeatCount: 1`, the notification only fires once (the initial fire counts).
 
 ## Action Buttons Not Appearing
